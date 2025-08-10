@@ -12,7 +12,9 @@ from django.contrib.auth.models import User
 from rest_framework import generics, permissions
 from rest_framework.authtoken.models import Token
 from rest_framework.authtoken.views import ObtainAuthToken
-from .serializers import UserSerializer 
+from .serializers import UserSerializer
+from rest_framework.authentication import TokenAuthentication
+from rest_framework.permissions import IsAuthenticated
 # --- Configuration ---
 
 # Tell pytesseract where to find the Tesseract-OCR executable
@@ -31,6 +33,8 @@ class AnalyzeReportView(APIView):
     Handles the analysis of an uploaded medical report image.
     """
     parser_classes = [MultiPartParser]
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsAuthenticated]
 
     def post(self, request, *args, **kwargs):
         # 1. Get the uploaded image from the request
@@ -76,7 +80,10 @@ class AnalyzeReportView(APIView):
             
             # 5. Save the result to the database
             analysis_json = json.loads(cleaned_response) # Convert string to JSON object
-            Report.objects.create(analysis_data=analysis_json) # Save it!
+            Report.objects.create(
+                user=request.user,
+                analysis_data=analysis_json
+                ) # Save it!
 
             # 6. Return the JSON object to the Flutter app
             return Response(analysis_json, status=status.HTTP_200_OK)
@@ -109,14 +116,25 @@ class LoginView(ObtainAuthToken):
             'username': user.username
         })
 
+# In api/views.py
+
+
+
 class ReportHistoryView(APIView):
     """
-    Retrieves all saved report analyses from the database.
+    Retrieves saved report analyses ONLY for the authenticated user.
     """
+    # 1. Add this line to make the view secure.
+    #    Only logged-in users will be able to access it.
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [permissions.IsAuthenticated]
+
     def get(self, request, *args, **kwargs):
-        # Get all reports, ordered from newest to oldest
-        reports = Report.objects.all().order_by('-analysis_date')
-        # Prepare the data to be sent as JSON
+        # 2. Change the query to filter by the current user.
+        #    'request.user' is the user making the request.
+        reports = Report.objects.filter(user=request.user).order_by('-analysis_date')
+        
+        # The rest of the code remains the same
         data = [
             {
                 "id": report.id,

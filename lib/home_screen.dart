@@ -3,6 +3,8 @@ import 'package:image_picker/image_picker.dart';
 import 'profile_screen.dart';
 import 'scanning_screen.dart'; // <-- Import the new screen
 import 'history_screen.dart';
+import 'package:provider/provider.dart'; // Make sure this is imported
+import '../user_provider.dart';
 
 
 class HomeScreen extends StatefulWidget {

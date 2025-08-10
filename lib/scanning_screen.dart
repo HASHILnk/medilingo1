@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'results_screen.dart'; // <-- We will create this next
+import 'package:provider/provider.dart'; // Make sure this is imported
+import '../user_provider.dart';
 
 class ScanningScreen extends StatefulWidget {
   final String imagePath;
@@ -23,6 +25,14 @@ class _ScanningScreenState extends State<ScanningScreen> {
   // In scanning_screen.dart
 
   Future<void> _uploadAndAnalyze(String imagePath) async {
+
+    // 1. Get the authentication token from the provider
+    final token = Provider.of<UserProvider>(context, listen: false).token;
+    if (token == null) {
+      _showError("Authentication error. Please log in again.");
+      return;
+    }
+    print("--- DEBUG: Token being sent for analysis: $token ---");
     final dio = Dio();
     final file = File(imagePath);
     final fileName = file.path.split('/').last;
@@ -33,7 +43,13 @@ class _ScanningScreenState extends State<ScanningScreen> {
 
     try {
       // Make sure this IP is correct for your network
-      final response = await dio.post('http://192.168.1.2:8000/api/analyze/', data: formData);
+      final response = await dio.post('http://192.168.1.2:8000/api/analyze/', data: formData,
+        options: Options(
+        headers: {
+          'Authorization': 'Token $token',
+        },
+      ),
+      );
 
       if (response.statusCode == 200 && mounted) {
 
